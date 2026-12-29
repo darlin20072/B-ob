@@ -226,3 +226,58 @@ sendMessage = async function () {
         clearContext();
     } catch (e) { alert('No se pudo editar el mensaje.'); }
 };
+
+
+// ---------- Ver seguidores y seguidos ----------
+const followSheet = document.body.appendChild(document.createElement('dialog'));
+followSheet.className = 'viewers-sheet';
+followSheet.innerHTML = `<div class="viewers-head"><strong></strong>
+    <button type="button" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></div>
+    <div class="viewers-list"></div>`;
+followSheet.onclick = e => {
+    if (e.target === followSheet || e.target.closest('.viewers-head button')) followSheet.close();
+};
+
+async function showFollowList(uid, field) {
+    const title = followSheet.querySelector('strong');
+    const list = followSheet.querySelector('.viewers-list');
+    const label = field === 'followers' ? 'Seguidores' : 'Siguiendo';
+    title.textContent = label;
+    list.innerHTML = '<p class="empty-state">Cargando…</p>';
+    followSheet.showModal();
+    try {
+        const doc = await db.collection('users').doc(uid).get();
+        const people = (doc.data()?.[field] || [])
+            .map(id => userList.find(u => u.uid === id))
+            .filter(u => u && !blocked.has(u.uid));
+        title.textContent = `${label} (${people.length})`;
+        list.innerHTML = people.length ? '' : '<p class="empty-state">Todavía no hay nadie aquí.</p>';
+        people.forEach(u => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.innerHTML = '<img alt=""><span></span>';
+            row.querySelector('img').src = u.avatar || 'https://api.dicebear.com/7.x/pixel-art/svg?seed=default';
+            row.querySelector('span').textContent = u.username;
+            row.onclick = () => {
+                followSheet.close();
+                if (u.uid === currentUserData.uid) switchSection('profile', document.querySelectorAll('.dock-btn')[3]);
+                else viewUserProfile(u.uid);
+            };
+            list.appendChild(row);
+        });
+    } catch (e) {
+        console.error(e);
+        list.innerHTML = '<p class="empty-state">No se pudo cargar la lista.</p>';
+    }
+}
+
+for (const [prefix, owner] of [['', () => currentUserData?.uid], ['ext-', () => currentExternalProfileUser?.uid]]) {
+    for (const field of ['followers', 'following']) {
+        const item = document.getElementById(`${prefix}stat-${field}`).closest('.stat-item');
+        item.style.cursor = 'pointer';
+        item.tabIndex = 0;
+        item.setAttribute('role', 'button');
+        item.onclick = () => owner() && showFollowList(owner(), field);
+        item.onkeydown = e => { if (e.key === 'Enter') item.click(); };
+    }
+}

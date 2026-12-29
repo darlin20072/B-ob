@@ -1,0 +1,4 @@
+/* Línea de tiempo de historias dividida en segmentos */
+.story-viewer-progress { display: flex; gap: 4px; background: none; overflow: visible; }
+.story-viewer-progress .story-segment { flex: 1; height: 100%; overflow: hidden; border-radius: 5px; background: rgba(255,255,255,.3); }
+.story-segment.done { background: #fff; }

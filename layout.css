@@ -1,0 +1,38 @@
+/* Mejoras de layout. Va después de style.css */
+
+/* Computadora: sin la columna vacía y con el contenido centrado */
+@media (min-width: 1051px) {
+    #app { grid-template-columns: 220px minmax(0, 1fr); max-width: 1080px; }
+}
+@media (min-width: 768px) {
+    .section-view:not(#sec-chat) { padding-inline: max(0px, calc((100% - 660px) / 2)); }
+    .section-view > * { flex-shrink: 0; }
+    #sec-chat > .chat-layout { flex-shrink: 1; }
+}
+
+/* Acceso rápido para publicar desde Inicio */
+.quick-post { display: flex; flex-shrink: 0; align-items: center; gap: 12px; margin: 0 12px 12px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 50px; background: var(--bg-elevated); color: var(--text-secondary); text-align: left; font-size: 15px; cursor: pointer; }
+.quick-post img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: var(--bg-hover); }
+.quick-post span { flex: 1; }
+.quick-post i { font-size: 20px; color: var(--accent); }
+.quick-post:hover { border-color: var(--accent); }
+
+/* Perfil: opciones de edición plegadas */
+.profile-custom { flex-shrink: 0; margin: 8px 0; }
+.profile-custom > summary { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0 12px; padding: 12px; border-radius: 50px; background: var(--bg-hover); font-weight: 600; cursor: pointer; list-style: none; }
+.profile-custom > summary::-webkit-details-marker { display: none; }
+.profile-custom[open] > summary { background: var(--accent); color: #fff; }
+
+/* Pestañas del perfil siempre a mano */
+.profile-tabs { position: sticky; top: 62px; z-index: 5; background: var(--bg-main); }
+
+/* Teléfono */
+@media (max-width: 767px) {
+    .sidebar-dock { transition: transform .3s ease; }
+    body.dock-hidden .sidebar-dock { transform: translateY(130%); }
+    .dock-btn { flex: 1; max-width: 67px; }
+    .profile-tabs { top: 58px; }
+    /* Dentro de un chat se oculta la barra para escribir con más espacio */
+    #app:has(#sec-chat.active.chat-open) .sidebar-dock { display: none; }
+    #sec-chat.chat-open { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
