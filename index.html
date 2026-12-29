@@ -3,7 +3,7 @@
 <html lang="es" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
 
 
 <title>B'ob</title>
@@ -366,22 +366,14 @@
                 ></div>
             </button>
 
-            <button
-                class="dock-btn"
-                onclick="switchSection('friends', this)"
-                title="Amigos"
-            >
-                <i class="bi bi-people"></i>
-                <span>Amigos</span>
-            </button>
-
-            <button
-                class="dock-btn"
-                onclick="switchSection('chat', this)"
-                title="Mensajes"
-            >
+            <button class="dock-btn" onclick="switchSection('friends', this)" title="Mensajes y amigos">
                 <i class="bi bi-chat"></i>
                 <span>Mensajes</span>
+            </button>
+
+            <button class="dock-btn dock-create" onclick="switchSection('create', this)" title="Crear publicación">
+                <i class="bi bi-plus-lg"></i>
+                <span>Publicar</span>
             </button>
 
             <button
@@ -438,129 +430,19 @@
                     Inicio
                 </h2>
 
-<a href="#topbar" class="topbar-link">
-    <button class="topbar-icon" type="button">
-        <i class="bi bi-caret-up-fill"></i>
-    </button>
-</a>
 
             </div>
 
-
-            <!-- CREAR POST -->
-
-            <div id="topbar" class="card-box create-post-card">
-
-                <div class="create-post-user">
-
-
-
-                    <textarea
-                        id="post-text-input"
-                        placeholder="¿Qué está pasando?"
-                        maxlength="300"
-                        rows="3"
-                    ></textarea>
-
-                </div>
-
-
-                <!-- PREVIEW -->
-
-                <div
-                    id="post-image-preview-container"
-                    class="hidden post-image-preview"
-                >
-
-                    <img
-                        id="post-image-preview"
-                        src=""
-                        alt="Preview"
-                    >
-
-                    <button
-                        type="button"
-                        onclick="removePostImage()"
-                        class="remove-preview-btn"
-                    >
-                        <i class="bi bi-x"></i>
-                    </button>
-
-                </div>
-
-
-                <div class="create-post-footer">
-
-                    <div class="post-tools">
-
-                        <span
-                            id="post-char-count"
-                            class="char-count"
-                        >
-                            300
-                        </span>
-
-                        <button
-                            type="button"
-                            class="post-tool-btn"
-                            onclick="document.getElementById('post-image-input').click()"
-                            title="Adjuntar imagen comprimida"
-                        >
-                            <i class="bi bi-image"></i>
-                        </button>
-
-                        <input
-                            type="file"
-                            id="post-image-input"
-                            accept="image/*"
-                            style="display:none;"
-                            onchange="handlePostImageSelect(event)"
-                        >
-
-                    </div>
-
-                    <button
-                        class="btn-primary publish-btn"
-                        onclick="createPost()"
-                    >
-                        Publicar
-                    </button>
-
-                </div>
-
+            <div class="friend-search">
+                <i class="bi bi-search"></i>
+                <input type="search" id="search-input" placeholder="Buscar personas" autocomplete="off" aria-label="Buscar personas" oninput="searchUsers(this.value)">
             </div>
+            <div id="search-results" class="search-results"></div>
 
 
-            <!-- BUSCAR / NOTIFICACIONES -->
+            <!-- POSTS -->
 
-            <div class="feed-grid">
-
-                <div class="card-box">
-
-                    <h3
-                        class="card-title"
-                        id="lbl-search-head"
-                    >
-                        <i class="bi bi-search"></i>
-                        Buscar usuarios
-                    </h3>
-
-                    <input
-                        type="text"
-                        id="search-input"
-                        placeholder="Busca un nombre de usuario..."
-                        oninput="searchUsers(this.value)"
-                    >
-
-                    <div
-                        id="search-results"
-                        class="search-results"
-                    ></div>
-
-                </div>
-
-
-                <div class="card-box">
+            <div class="card-box">
 
                     <h3
                         class="card-title"
@@ -581,11 +463,7 @@
 
                 </div>
 
-            </div>
-
-
-            <!-- POSTS -->
-
+            
             <div class="posts-section">
 
                 <div class="posts-heading">
@@ -614,19 +492,45 @@
              FRIENDS
         ================================================== -->
 
+        <section id="sec-create" class="section-view">
+            <div class="section-header-box">
+                <h2><i class="bi bi-plus-square"></i> Nueva publicación</h2>
+            </div>
+
+            <div id="topbar" class="card-box create-post-card">
+                <div class="create-author">
+                    <img id="create-avatar" alt="">
+                    <div><strong id="create-name"></strong><span>La verá toda la comunidad</span></div>
+                </div>
+
+                <div class="create-post-user">
+                    <textarea id="post-text-input" placeholder="¿Qué está pasando?" maxlength="300" rows="6"></textarea>
+                </div>
+
+                <div id="post-image-preview-container" class="hidden post-image-preview">
+                    <img id="post-image-preview" src="" alt="Preview">
+                    <button type="button" onclick="removePostImage()" class="remove-preview-btn" aria-label="Quitar foto"><i class="bi bi-x"></i></button>
+                </div>
+
+                <div class="create-tools">
+                    <button type="button" onclick="document.getElementById('post-image-input').click()"><i class="bi bi-image"></i> Foto</button>
+                    <button type="button" onclick="insertSign('@')"><i class="bi bi-at"></i> Etiquetar</button>
+                    <button type="button" onclick="insertSign('#')"><i class="bi bi-hash"></i> Tema</button>
+                    <span id="post-char-count" class="char-count">300</span>
+                    <input type="file" id="post-image-input" accept="image/*" style="display:none;" onchange="handlePostImageSelect(event)">
+                </div>
+
+                <button class="btn-primary publish-btn" onclick="createPost()"><i class="bi bi-send-fill"></i> Publicar</button>
+            </div>
+        </section>
+
         <section
             id="sec-friends"
             class="section-view"
         >
+            <div class="social-tabs"><button type="button" class="on" onclick="openSocial('friends')"><i class="bi bi-people"></i> Amigos</button><button type="button" class="" onclick="openSocial('chat')"><i class="bi bi-chat"></i> Chats</button></div>
 
-            <div class="section-header-box">
-
-                <h2>
-                    <i class="bi bi-people-fill"></i>
-                    Amigos
-                </h2>
-
-            </div>
+            
 
 
             <!-- STORIES -->
@@ -714,97 +618,6 @@
             </div>
 
 
-            <!-- STORY VIEWER -->
-
-            <div
-                id="story-viewer"
-                class="story-viewer hidden"
-                aria-hidden="true"
-            >
-
-                <div
-                    class="story-viewer-backdrop"
-                    onclick="closeStoryViewer()"
-                ></div>
-
-                <div class="story-viewer-content">
-
-                    <div class="story-viewer-progress">
-
-                        <div
-                            id="story-viewer-progress-bar"
-                        ></div>
-
-                    </div>
-
-
-                    <div class="story-viewer-header">
-
-                        <div class="story-viewer-user">
-
-                            <img
-                                id="story-viewer-avatar"
-                                src=""
-                                alt="Avatar"
-                            >
-
-                            <div>
-
-                                <strong
-                                    id="story-viewer-username"
-                                ></strong>
-
-                                <span
-                                    id="story-viewer-time"
-                                ></span>
-
-                            </div>
-
-                        </div>
-
-
-                        <button
-                            type="button"
-                            class="story-viewer-close"
-                            onclick="closeStoryViewer()"
-                            aria-label="Cerrar historia"
-                        >
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-
-                    </div>
-
-
-                    <div
-                        id="story-viewer-media-container"
-                        class="story-viewer-media-container"
-                    ></div>
-
-
-                    <button
-                        type="button"
-                        class="story-viewer-nav story-viewer-prev"
-                        onclick="previousStory()"
-                        aria-label="Historia anterior"
-                    >
-                        <i class="bi bi-chevron-left"></i>
-                    </button>
-
-
-                    <button
-                        type="button"
-                        class="story-viewer-nav story-viewer-next"
-                        onclick="nextStory()"
-                        aria-label="Siguiente historia"
-                    >
-                        <i class="bi bi-chevron-right"></i>
-                    </button>
-
-                </div>
-
-            </div>
-
-
             <!-- MUTUAL FRIENDS -->
 
             <div class="card-box">
@@ -838,6 +651,7 @@
             id="sec-chat"
             class="section-view"
         >
+            <div class="social-tabs"><button type="button" class="" onclick="openSocial('friends')"><i class="bi bi-people"></i> Amigos</button><button type="button" class="on" onclick="openSocial('chat')"><i class="bi bi-chat"></i> Chats</button></div>
 
             <div class="chat-layout">
 
@@ -1022,12 +836,17 @@
                     <button type="button" aria-label="Uva" style="--a:#b86bff;--b:#3b1d70" onclick="setBannerColors('#b86bff','#3b1d70')"></button>
                     <button type="button" aria-label="Carbón" style="--a:#555b66;--b:#0d0f14" onclick="setBannerColors('#555b66','#0d0f14')"></button>
                 </div>
+                <label class="switch-row">Degradado<input type="checkbox" id="banner-grad" checked onchange="editBanner({ grad: this.checked })"></label>
                 <div class="banner-controls">
                     <label>Color 1 <input type="color" id="banner-c1" value="#1d9bf0" oninput="setBannerColors(this.value)"></label>
                     <label>Color 2 <input type="color" id="banner-c2" value="#3a38ac" oninput="setBannerColors(null,this.value)"></label>
-                    <button type="button" class="btn-secondary" onclick="document.getElementById('banner-input').click()"><i class="bi bi-upload"></i> Subir imagen</button>
+                    <button type="button" class="btn-secondary" onclick="document.getElementById('banner-input').click()"><i class="bi bi-upload"></i> Subir imagen o GIF</button>
                     <button type="button" class="btn-secondary" onclick="removeBannerImage()"><i class="bi bi-trash"></i> Quitar imagen</button>
                     <input type="file" id="banner-input" accept="image/*" hidden onchange="handleBannerSelect(event)">
+                </div>
+                <div class="banner-link">
+                    <input type="url" id="banner-url" placeholder="O pega el enlace directo de un GIF (https://...)">
+                    <button type="button" class="btn-secondary" onclick="useBannerUrl()"><i class="bi bi-link-45deg"></i> Usar enlace</button>
                 </div>
                 <button type="button" class="btn-primary" onclick="saveBanner()"><i class="bi bi-check2"></i> Guardar banner</button>
             </div>
@@ -1311,7 +1130,100 @@
 </div>
 
 
+<!-- Fuera de #app para que quede por encima del dock -->
+            <!-- STORY VIEWER -->
+
+            <div
+                id="story-viewer"
+                class="story-viewer hidden"
+                aria-hidden="true"
+            >
+
+                <div
+                    class="story-viewer-backdrop"
+                    onclick="closeStoryViewer()"
+                ></div>
+
+                <div class="story-viewer-content">
+
+                    <div class="story-viewer-progress">
+
+                        <div
+                            id="story-viewer-progress-bar"
+                        ></div>
+
+                    </div>
+
+
+                    <div class="story-viewer-header">
+
+                        <div class="story-viewer-user">
+
+                            <img
+                                id="story-viewer-avatar"
+                                src=""
+                                alt="Avatar"
+                            >
+
+                            <div>
+
+                                <strong
+                                    id="story-viewer-username"
+                                ></strong>
+
+                                <span
+                                    id="story-viewer-time"
+                                ></span>
+
+                            </div>
+
+                        </div>
+
+
+                        <button
+                            type="button"
+                            class="story-viewer-close"
+                            onclick="closeStoryViewer()"
+                            aria-label="Cerrar historia"
+                        >
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+
+                    </div>
+
+
+                    <div
+                        id="story-viewer-media-container"
+                        class="story-viewer-media-container"
+                    ></div>
+
+
+                    <button
+                        type="button"
+                        class="story-viewer-nav story-viewer-prev"
+                        onclick="previousStory()"
+                        aria-label="Historia anterior"
+                    >
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="story-viewer-nav story-viewer-next"
+                        onclick="nextStory()"
+                        aria-label="Siguiente historia"
+                    >
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+
+                </div>
+
+            </div>
+
+
 <script src="app.js"></script>
+<script src="extras.js"></script>
 
 
 </body>

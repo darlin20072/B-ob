@@ -9,9 +9,12 @@ const firebaseConfig = {
 };
 
 // Inicialización correcta para los SDKs de Firebase
-firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
-const db = firebase.firestore();
+// Cada cuenta guardada usa su propio espacio de sesión
+let accountSlot = '[DEFAULT]';
+try { accountSlot = localStorage.getItem('bob_slot') || accountSlot; } catch (e) {}
+const firebaseApp = firebase.initializeApp(firebaseConfig, accountSlot);
+const auth = firebaseApp.auth();
+const db = firebaseApp.firestore();
 
 let currentUserData = null;
 let selectedAvatarUrl = "https://api.dicebear.com/7.x/pixel-art/svg?seed=nox1";
@@ -286,14 +289,11 @@ async function handleAuth() {
                     username:
                         username,
 
-                    email:
-                        email,
-
                     avatar:
                         selectedAvatarUrl,
 
                     bio:
-                        "Hola, estoy usando Nox Direct.",
+                        "Hola, estoy usando B'ob.",
 
                     followers:
                         [],
@@ -1234,7 +1234,7 @@ function openChat(
 
         switchSection(
             'chat',
-            dockBtns[2]
+            dockBtns[1]
         );
 
     } else {
@@ -1958,6 +1958,9 @@ function createPost() {
         image:
             currentPostCompressedImage ||
             null,
+        tags:
+            extractTags(text),
+
 
         likes:
             [],
@@ -1975,10 +1978,14 @@ function createPost() {
 
     db.collection('posts')
         .add(postData)
-        .then(() => {
+        .then(ref => {
+
+            sendMentions(text, ref.id);
 
             textInput.value =
                 '';
+            clearPostDraft();
+            switchSection('feed', document.querySelector('.dock-btn'));
 
             const charCount =
                 document.getElementById(
@@ -2527,7 +2534,7 @@ function renderPostCard(
 
                 <i class="bi bi-chat"></i>
 
-                Comentar
+                <span class="comment-count">0</span>
 
             </button>
 
@@ -2552,54 +2559,25 @@ function renderPostCard(
         </div>
 
 
-        <div
-            class="comments-section hidden"
-            id="comments-${postId}"
-        >
-
-            <div
-                class="comments-list"
-                id="comments-list-${postId}"
-                style="margin-bottom: 8px;"
-            ></div>
-
-
-            <div
-                style="
-                    display: flex;
-                    gap: 6px;
-                "
-            >
-
+        <div class="comments-section ${openComments.has(postId) ? '' : 'hidden'}" id="comments-${postId}">
+            <button type="button" class="comments-more hidden" onclick="showAllComments('${postId}', this)"></button>
+            <div class="comments-list"></div>
+            <div class="comment-form">
                 <input
                     type="text"
                     id="comment-input-${postId}"
+                    class="comment-input"
                     placeholder="Escribe un comentario..."
-                    style="
-                        margin:0;
-                        padding:8px 10px;
-                        font-size:12px;
-                    "
+                    maxlength="300"
+                    enterkeyhint="send"
+                    oninput="commentDrafts.set('${postId}', this.value)"
+                    onkeydown="commentKey(event, '${postId}')"
                 >
-
-
-                <button
-                    class="btn-primary"
-                    style="
-                        width: auto;
-                        padding: 6px 12px;
-                        margin:0;
-                        font-size:12px;
-                    "
-                    onclick="addComment('${postId}', this)"
-                >
-                    Comentar
+                <button type="button" class="comment-send" aria-label="Enviar comentario" onclick="addComment('${postId}', this)">
+                    <i class="bi bi-send-fill"></i>
                 </button>
-
             </div>
-
         </div>
-
     `;
 
 
@@ -2608,6 +2586,8 @@ function renderPostCard(
     );
 
 
+    card.dataset.author = data.uid;
+    card.querySelector('.comment-input').value = commentDrafts.get(postId) || '';
     loadComments(postId, card);
 
 }
@@ -2783,137 +2763,145 @@ function toggleRepost(
 // COMENTARIOS
 // ============================================================
 
+// Se conservan aunque las publicaciones se vuelvan a dibujar
+const openComments = new Set();
+const expandedComments = new Set();
+const commentDrafts = new Map();
+const VISIBLE_COMMENTS = 3;
+
 function toggleCommentBox(button) {
-    button.closest('.tweet-card')
-        .querySelector('.comments-section')
-        .classList.toggle('hidden');
+    const box = button.closest('.tweet-card').querySelector('.comments-section');
+    const postId = box.id.replace('comments-', '');
+    box.classList.toggle('hidden');
+    if (box.classList.contains('hidden')) openComments.delete(postId);
+    else openComments.add(postId);
+}
+
+function showAllComments(postId, button) {
+    expandedComments.add(postId);
+    button.classList.add('hidden');
+    button.parentElement.querySelectorAll('.comment-item.older')
+        .forEach(item => item.classList.remove('older'));
+}
+
+function commentKey(event, postId) {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    addComment(postId, event.target.nextElementSibling);
 }
 
 function addComment(postId, button) {
-
-    if (!currentUserData)
-        return;
-
-
+    if (!currentUserData) return;
     const input = button.parentElement.querySelector('input');
+    const text = input.value.trim();
+    if (!text || button.disabled) return;
+    button.disabled = true;
+    input.value = '';
+    commentDrafts.delete(postId);
 
-
-    const text =
-        input.value.trim();
-
-
-    if (!text)
-        return;
-
-
-    db
-        .collection('posts')
-        .doc(postId)
-        .collection('comments')
+    db.collection('posts').doc(postId).collection('comments')
         .add({
-
-            uid:
-                currentUserData.uid,
-
-            username:
-                currentUserData.username ||
-                "Usuario",
-
-            text:
-                text,
-
-            createdAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
+            uid: currentUserData.uid,
+            username: currentUserData.username || 'Usuario',
+            text: text,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
         })
         .then(() => {
-
-            input.value =
-                '';
             db.collection('posts').doc(postId).get()
                 .then(d => notify(d.data()?.uid, 'comment'));
-
         })
-        .catch(err =>
-            console.error(
-                "Error al comentar:",
-                err
-            )
-        );
-
+        .catch(err => {
+            console.error('Error al comentar:', err);
+            input.value = text;
+            commentDrafts.set(postId, text);
+            alert('No se pudo enviar el comentario.');
+        })
+        .finally(() => { button.disabled = false; });
 }
 
+function deleteComment(postId, commentId) {
+    if (!confirm('¿Eliminar este comentario?')) return;
+    db.collection('posts').doc(postId).collection('comments').doc(commentId).delete()
+        .catch(err => {
+            console.error('Error al eliminar el comentario:', err);
+            alert('No se pudo eliminar el comentario.');
+        });
+}
+
+function buildComment(postId, doc, card) {
+    const data = doc.data();
+    const me = currentUserData?.uid;
+    const item = document.createElement('div');
+    item.className = 'comment-item';
+    item.innerHTML = `
+        <img class="comment-avatar" alt="">
+        <div class="comment-main">
+            <div class="comment-bubble">
+                <strong></strong>
+                <p>${escapeHTML(data.text)}</p>
+            </div>
+            <div class="comment-meta">
+                ${timeTag(data.createdAt)}
+                <button type="button" class="comment-reply">Responder</button>
+            </div>
+        </div>`;
+
+    const avatar = item.querySelector('img');
+    avatar.src = avatarByUid.get(data.uid) || 'https://api.dicebear.com/7.x/pixel-art/svg?seed=default';
+    avatar.dataset.uid = data.uid;
+
+    const name = item.querySelector('strong');
+    name.textContent = '@' + data.username;
+    name.insertAdjacentHTML('beforeend', getVerifiedBadge(data.uid));
+    avatar.onclick = name.onclick = () => viewUserProfile(data.uid);
+
+    item.querySelector('.comment-reply').onclick = () => {
+        const input = card.querySelector('.comment-input');
+        input.value = `@${data.username} `;
+        commentDrafts.set(postId, input.value);
+        input.focus();
+    };
+
+    // Puede borrar quien comentó o el autor de la publicación
+    if (me && (data.uid === me || card.dataset.author === me)) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Eliminar';
+        remove.onclick = () => deleteComment(postId, doc.id);
+        item.querySelector('.comment-meta').appendChild(remove);
+    }
+    return item;
+}
 
 function loadComments(postId, card) {
+    const list = card.querySelector('.comments-list');
+    if (!list) return;
 
-    const listContainer = card.querySelector('.comments-list');
+    const stop = db.collection('posts').doc(postId).collection('comments')
+        .orderBy('createdAt', 'asc')
+        .onSnapshot(snapshot => {
+            // La tarjeta ya fue reemplazada: deja de escuchar
+            if (!card.isConnected) return stop();
 
+            list.innerHTML = '';
+            card.querySelector('.comment-count').textContent = snapshot.size;
+            const more = card.querySelector('.comments-more');
+            const hidden = expandedComments.has(postId) ? 0 : Math.max(0, snapshot.size - VISIBLE_COMMENTS);
+            more.classList.toggle('hidden', hidden === 0);
+            more.textContent = `Ver comentarios anteriores (${hidden})`;
 
-    if (!listContainer)
-        return;
-
-
-    db
-        .collection('posts')
-        .doc(postId)
-        .collection('comments')
-        .orderBy(
-            'createdAt',
-            'asc'
-        )
-        .onSnapshot(
-            snapshot => {
-
-                listContainer.innerHTML =
-                    '';
-
-
-                if (snapshot.empty) {
-
-                    listContainer.innerHTML =
-                        '<span style="font-size: 11px; color: var(--text-secondary);">Sin comentarios aún.</span>';
-
-                    return;
-
-                }
-
-
-                snapshot.forEach(doc => {
-
-                    const cData =
-                        doc.data();
-
-
-                    const cItem =
-                        document.createElement(
-                            'div'
-                        );
-
-
-                    cItem.className =
-                        'comment-item';
-
-
-                    cItem.innerHTML =
-                        `<strong>@${cData.username}${getVerifiedBadge(cData.uid)}:</strong> ${escapeHTML(cData.text)}`;
-
-
-                    listContainer.appendChild(
-                        cItem
-                    );
-
-                });
-
+            if (snapshot.empty) {
+                list.innerHTML = '<p class="comments-empty">Sé el primero en comentar.</p>';
+                return;
             }
-        );
-
+            snapshot.docs.forEach((doc, i) => {
+                const item = buildComment(postId, doc, card);
+                if (i < hidden) item.classList.add('older');
+                list.appendChild(item);
+            });
+        }, err => console.error('Error al leer comentarios:', err));
 }
 
-
-// ============================================================
-// ESCAPAR HTML
 // ============================================================
 
 function escapeHTML(
@@ -4358,17 +4346,44 @@ function ownBanner() {
     return currentUserData.banner;
 }
 
+const MAX_GIF_BYTES = 600 * 1024; // Firestore admite 1 MB por documento
+
+// Acepta JPG o GIF guardados en la base, o un enlace https
+function isBannerImage(src) {
+    return /^data:image\/(jpeg|gif);base64,[a-z0-9+\/=]+$/i.test(src || '')
+        || /^https:\/\/[^"'\\\s]+$/i.test(src || '');
+}
+
+function useBannerUrl() {
+    const input = document.getElementById('banner-url');
+    const url = input.value.trim();
+    if (!url.startsWith('https://') || !isBannerImage(url)) return alert('Pega un enlace que empiece con https://');
+    const test = new Image();
+    test.onload = () => {
+        editBanner({ img: url });
+        input.value = '';
+    };
+    test.onerror = () => alert('Ese enlace no abre una imagen. Usa el enlace directo al archivo .gif');
+    test.src = url;
+}
+
 function paintBanner(id, banner) {
     const el = document.getElementById(id);
     if (!el) return;
     const isColor = c => /^#[0-9a-f]{6}$/i.test(c || '');
     const c1 = banner && isColor(banner.c1) ? banner.c1 : '#1d9bf0';
     const c2 = banner && isColor(banner.c2) ? banner.c2 : '#3a38ac';
-    const img = banner && /^data:image\/jpeg;base64,[a-z0-9+\/=]+$/i.test(banner.img || '') ? banner.img : '';
+    const img = banner && isBannerImage(banner.img) ? banner.img : '';
+    const grad = !banner || banner.grad !== false;
     el.style.setProperty('--c1', c1);
     el.style.setProperty('--c2', c2);
     el.style.setProperty('--img', img ? `url("${img}")` : 'none');
     el.classList.toggle('has-image', Boolean(img));
+    el.classList.toggle('no-gradient', !grad);
+    if (id === 'profile-banner') {
+        document.getElementById('banner-grad').checked = grad;
+        document.getElementById('banner-c2').disabled = !grad;
+    }
 }
 
 function editBanner(changes) {
@@ -4392,6 +4407,16 @@ function removeBannerImage() {
 function handleBannerSelect(event) {
     const file = event.target.files[0];
     if (!file) return;
+    // Los GIF no pasan por el canvas, porque perderían la animación
+    if (file.type === 'image/gif') {
+        event.target.value = '';
+        if (file.size > MAX_GIF_BYTES) return alert('El GIF pesa más de 600 KB. Comprímelo o usa su enlace.');
+        const reader = new FileReader();
+        reader.onload = () => editBanner({ img: reader.result });
+        reader.onerror = () => alert('No se pudo leer el GIF.');
+        reader.readAsDataURL(file);
+        return;
+    }
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
@@ -4415,7 +4440,7 @@ async function saveBanner() {
     if (!currentUserData) return;
     const b = ownBanner();
     if (!b) return alert('Elige un color o una imagen primero.');
-    const banner = { c1: b.c1, c2: b.c2, img: b.img || '' };
+    const banner = { c1: b.c1, c2: b.c2, img: b.img || '', grad: b.grad !== false };
     try {
         await db.collection('users').doc(currentUserData.uid).update({ banner });
         currentUserData.banner = banner;
@@ -4643,6 +4668,7 @@ function setupStoryExtras(entry, story) {
                 timestamp: firebase.firestore.FieldValue.serverTimestamp()
             });
             notify(entry.uid, 'storyreply');
+            touchChat(entry.uid);
             input.placeholder = 'Respuesta enviada';
             input.blur();
         } catch (e) {
@@ -4804,3 +4830,28 @@ auth.onAuthStateChanged(user => {
 });
 
 initPrefs();
+
+// ============================================================
+// BORRADOR DE PUBLICACIÓN (se guarda en este dispositivo)
+// ============================================================
+function draftKey() {
+    return auth.currentUser ? 'bob_draft_' + auth.currentUser.uid : null;
+}
+
+function clearPostDraft() {
+    try { localStorage.removeItem(draftKey()); } catch (e) {}
+}
+
+document.getElementById('post-text-input').addEventListener('input', event => {
+    const key = draftKey();
+    if (!key) return;
+    try { localStorage.setItem(key, event.target.value); } catch (e) {}
+});
+
+auth.onAuthStateChanged(() => {
+    const input = document.getElementById('post-text-input');
+    let draft = '';
+    try { draft = localStorage.getItem(draftKey()) || ''; } catch (e) {}
+    input.value = draft;
+    document.getElementById('post-char-count').innerText = 300 - draft.length;
+});
