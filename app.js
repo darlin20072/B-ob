@@ -982,84 +982,7 @@ async function loadSocialData() {
         return;
 
 
-    db.collection("notifications")
-        .where(
-            "to",
-            "==",
-            currentUserData.uid
-        )
-        .orderBy(
-            "timestamp",
-            "desc"
-        )
-        .limit(10)
-        .onSnapshot(snapshot => {
-
-            const notifList =
-                document.getElementById(
-                    'notifications-list'
-                );
-
-            const notifDot =
-                document.getElementById(
-                    'notif-dot'
-                );
-
-
-            if (!notifList)
-                return;
-
-
-            notifList.innerHTML =
-                "";
-
-
-            if (snapshot.empty) {
-
-                notifList.innerHTML =
-                    "Sin actividad reciente.";
-
-                if (notifDot)
-                    notifDot.style.display =
-                        "none";
-
-                return;
-
-            }
-
-
-            if (notifDot)
-                notifDot.style.display =
-                    "block";
-
-
-            snapshot.forEach(doc => {
-
-                const n =
-                    doc.data();
-
-                const div =
-                    document.createElement(
-                        'div'
-                    );
-
-                div.style.padding =
-                    "6px 0";
-
-                div.style.borderBottom =
-                    "1px solid var(--border-color)";
-
-                div.innerHTML =
-                    `@${n.fromUsername}${getVerifiedBadge(n.from)} comenzó a seguirte.`;
-
-                notifList.appendChild(
-                    div
-                );
-
-            });
-
-        });
-
+    watchNotifications();
 
     const mutualContainer =
         document.getElementById(
@@ -1378,7 +1301,7 @@ function loadMessages() {
 
 function handleKeyPress(event) {
 
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && prefs.enterSends) {
 
         sendMessage();
 
@@ -2708,6 +2631,8 @@ function toggleLike(
             .doc(postId);
 
 
+    let author = null;
+
     db.runTransaction(
         transaction => {
 
@@ -2719,6 +2644,7 @@ function toggleLike(
                         return;
 
 
+                    author = null;
                     let likes =
                         doc.data().likes ||
                         [];
@@ -2742,6 +2668,7 @@ function toggleLike(
                         likes.push(
                             currentUserData.uid
                         );
+                        author = doc.data().uid;
 
                     }
 
@@ -2758,6 +2685,7 @@ function toggleLike(
 
         }
     )
+    .then(() => notify(author, 'like', postId))
     .catch(err =>
         console.error(
             "Error en like:",
@@ -2786,6 +2714,8 @@ function toggleRepost(
             .doc(postId);
 
 
+    let author = null;
+
     db.runTransaction(
         transaction => {
 
@@ -2797,6 +2727,7 @@ function toggleRepost(
                         return;
 
 
+                    author = null;
                     let reposts =
                         doc.data().reposts ||
                         [];
@@ -2820,6 +2751,7 @@ function toggleRepost(
                         reposts.push(
                             currentUserData.uid
                         );
+                        author = doc.data().uid;
 
                     }
 
@@ -2836,6 +2768,7 @@ function toggleRepost(
 
         }
     )
+    .then(() => notify(author, 'repost', postId))
     .catch(err =>
         console.error(
             "Error en repost:",
@@ -2899,6 +2832,8 @@ function addComment(postId, button) {
 
             input.value =
                 '';
+            db.collection('posts').doc(postId).get()
+                .then(d => notify(d.data()?.uid, 'comment'));
 
         })
         .catch(err =>
@@ -4008,6 +3943,7 @@ function renderCurrentStory() {
 
             video.playsInline =
                 true;
+            video.muted = prefs.muteStories;
 
 
             video.onloadedmetadata =
@@ -4650,9 +4586,37 @@ function setupStoryExtras(entry, story) {
 
     if (entry.uid === currentUserData.uid) {
         const views = (story.viewedBy || []).filter(uid => uid !== currentUserData.uid).length;
-        storyExtras.innerHTML = `<span><i class="bi bi-eye"></i> ${views} ${views === 1 ? 'vista' : 'vistas'}</span>`;
+        const likes = (story.likedBy || []).length;
+        storyExtras.innerHTML = `<span><i class="bi bi-eye"></i> ${views} &nbsp; <i class="bi bi-heart-fill"></i> ${likes}</span>`;
         return;
     }
+
+    const like = document.createElement('button');
+    like.type = 'button';
+    like.className = 'story-like';
+    like.setAttribute('aria-label', 'Me gusta');
+    const paint = () => {
+        const on = (story.likedBy || []).includes(currentUserData.uid);
+        like.classList.toggle('liked', on);
+        like.innerHTML = `<i class="bi bi-heart${on ? '-fill' : ''}"></i>`;
+    };
+    like.onclick = async () => {
+        const me = currentUserData.uid;
+        const on = (story.likedBy || []).includes(me);
+        const field = firebase.firestore.FieldValue;
+        try {
+            await db.collection('stories').doc(story.id)
+                .update({ likedBy: on ? field.arrayRemove(me) : field.arrayUnion(me) });
+            story.likedBy = on ? story.likedBy.filter(id => id !== me) : [...(story.likedBy || []), me];
+            paint();
+            if (!on) notify(entry.uid, 'storylike', story.id);
+        } catch (e) {
+            console.error('Error al dar me gusta a la historia:', e);
+            alert('No se pudo guardar el me gusta.');
+        }
+    };
+    paint();
+    storyExtras.appendChild(like);
 
     const mutual = currentUserData.following?.includes(entry.uid) &&
         currentUserData.followers?.includes(entry.uid);
@@ -4678,6 +4642,7 @@ function setupStoryExtras(entry, story) {
                 encryptedPayload: encryptMessage('↩ Respuesta a tu historia: ' + text),
                 timestamp: firebase.firestore.FieldValue.serverTimestamp()
             });
+            notify(entry.uid, 'storyreply');
             input.placeholder = 'Respuesta enviada';
             input.blur();
         } catch (e) {
@@ -4688,3 +4653,154 @@ function setupStoryExtras(entry, story) {
     };
     storyExtras.appendChild(input);
 }
+
+// ============================================================
+// AJUSTES (se guardan en este dispositivo)
+// ============================================================
+const DEFAULT_PREFS = {
+    accent: '#1d9bf0', textSize: '15px', reduceMotion: false, compact: false,
+    muteStories: false, enterSends: true, theme: 'dark', lang: 'es',
+    n_follow: true, n_like: true, n_comment: true, n_repost: true, n_story: true
+};
+let prefs = { ...DEFAULT_PREFS };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('bob_prefs'))); } catch (e) {}
+
+function savePrefs() {
+    try { localStorage.setItem('bob_prefs', JSON.stringify(prefs)); } catch (e) {}
+}
+
+function applyPrefs() {
+    const root = document.documentElement;
+    root.style.setProperty('--accent', prefs.accent);
+    root.style.setProperty('--msg-sent', prefs.accent);
+    root.style.setProperty('--text-size', prefs.textSize);
+    root.classList.toggle('reduce-motion', prefs.reduceMotion);
+    root.classList.toggle('compact', prefs.compact);
+    document.querySelectorAll('[data-pref]').forEach(el => {
+        if (el.type === 'checkbox') el.checked = prefs[el.dataset.pref];
+        else el.value = prefs[el.dataset.pref];
+    });
+}
+
+function setPref(key, value) {
+    prefs[key] = value;
+    savePrefs();
+    applyPrefs();
+    if (key.startsWith('n_')) renderNotifications();
+}
+
+function initPrefs() {
+    const theme = document.getElementById('theme-select');
+    const lang = document.getElementById('language-select');
+    theme.value = prefs.theme;
+    lang.value = prefs.lang;
+    changeTheme(prefs.theme);
+    changeLanguage(prefs.lang);
+    theme.addEventListener('change', () => { prefs.theme = theme.value; savePrefs(); });
+    lang.addEventListener('change', () => { prefs.lang = lang.value; savePrefs(); });
+    applyPrefs();
+}
+
+function resetPrefs() {
+    if (!confirm('¿Volver a los ajustes originales?')) return;
+    prefs = { ...DEFAULT_PREFS };
+    savePrefs();
+    initPrefs();
+    renderNotifications();
+}
+
+async function sendPasswordReset() {
+    const email = auth.currentUser?.email;
+    if (!email) return;
+    try {
+        await auth.sendPasswordResetEmail(email);
+        alert('Te enviamos un correo para cambiar tu contraseña.');
+    } catch (e) {
+        console.error(e);
+        alert('No se pudo enviar el correo.');
+    }
+}
+
+// ============================================================
+// NOTIFICACIONES
+// ============================================================
+let notificationsUnsubscribe = null;
+let notificationsUid = null;
+let notifications = [];
+
+const NOTIF_TYPES = {
+    follow: ['bi-person-plus-fill', 'comenzó a seguirte', 'n_follow'],
+    like: ['bi-heart-fill', 'le gustó tu publicación', 'n_like'],
+    comment: ['bi-chat-fill', 'comentó tu publicación', 'n_comment'],
+    repost: ['bi-repeat', 'compartió tu publicación', 'n_repost'],
+    storylike: ['bi-heart-fill', 'le gustó tu historia', 'n_story'],
+    storyreply: ['bi-reply-fill', 'respondió a tu historia', 'n_story']
+};
+
+// Con refId, repetir la misma acción no crea otra notificación
+function notify(to, type, refId) {
+    if (!to || !currentUserData || to === currentUserData.uid) return;
+    const list = db.collection('notifications');
+    const ref = refId ? list.doc(`${type}_${currentUserData.uid}_${refId}`) : list.doc();
+    ref.set({
+        to, type,
+        from: currentUserData.uid,
+        fromUsername: currentUserData.username,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(e => console.warn('No se envió la notificación:', e));
+}
+
+function watchNotifications() {
+    if (notificationsUid === currentUserData.uid) return;
+    if (notificationsUnsubscribe) notificationsUnsubscribe();
+    notificationsUid = currentUserData.uid;
+    notificationsUnsubscribe = db.collection('notifications')
+        .where('to', '==', notificationsUid)
+        .orderBy('timestamp', 'desc')
+        .limit(30)
+        .onSnapshot(snapshot => {
+            notifications = snapshot.docs.map(d => d.data());
+            renderNotifications();
+        }, e => console.error('Error al cargar notificaciones:', e));
+}
+
+function readKey() { return 'bob_read_' + notificationsUid; }
+
+function renderNotifications() {
+    const list = document.getElementById('notifications-list');
+    const dot = document.getElementById('notif-dot');
+    let readAt = 0;
+    try { readAt = Number(localStorage.getItem(readKey())) || 0; } catch (e) {}
+
+    const visible = notifications.filter(n => NOTIF_TYPES[n.type] && prefs[NOTIF_TYPES[n.type][2]]);
+    list.innerHTML = visible.length ? '' : 'Sin actividad reciente.';
+    let unread = false;
+
+    visible.forEach(n => {
+        const [icon, text] = NOTIF_TYPES[n.type];
+        const ms = n.timestamp?.toMillis ? n.timestamp.toMillis() : Date.now();
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'notif-item' + (ms > readAt ? ' unread' : '');
+        item.innerHTML = `<i class="bi ${icon}"></i>
+            <span><strong>@${escapeHTML(n.fromUsername || '')}</strong>${getVerifiedBadge(n.from)} ${text}<br>${timeTag(n.timestamp)}</span>`;
+        item.onclick = () => viewUserProfile(n.from);
+        unread = unread || ms > readAt;
+        list.appendChild(item);
+    });
+    dot.style.display = unread ? 'block' : 'none';
+}
+
+function markNotificationsRead() {
+    try { localStorage.setItem(readKey(), String(Date.now())); } catch (e) {}
+    renderNotifications();
+}
+
+auth.onAuthStateChanged(user => {
+    if (user) return;
+    if (notificationsUnsubscribe) notificationsUnsubscribe();
+    notificationsUnsubscribe = notificationsUid = null;
+    notifications = [];
+});
+
+initPrefs();

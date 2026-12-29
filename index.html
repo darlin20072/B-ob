@@ -570,6 +570,8 @@
                         Notificaciones
                     </h3>
 
+                    <button type="button" class="btn-secondary notif-read" onclick="markNotificationsRead()"><i class="bi bi-check2-all"></i> Marcar como leídas</button>
+
                     <div
                         id="notifications-list"
                         class="notification-list"
@@ -1238,6 +1240,42 @@
                         <option value="en">English</option>
                     </select>
 
+                </div>
+
+
+                <div class="settings-group">
+                    <label><i class="bi bi-droplet"></i> Color de la app</label>
+                    <input type="color" data-pref="accent" oninput="setPref('accent', this.value)">
+                </div>
+
+                <div class="settings-group">
+                    <label><i class="bi bi-fonts"></i> Tamaño del texto</label>
+                    <select data-pref="textSize" onchange="setPref('textSize', this.value)">
+                        <option value="13px">Pequeño</option>
+                        <option value="15px">Normal</option>
+                        <option value="18px">Grande</option>
+                    </select>
+                </div>
+
+                <div class="settings-group">
+                    <label class="switch-row">Reducir animaciones<input type="checkbox" data-pref="reduceMotion" onchange="setPref('reduceMotion', this.checked)"></label>
+                    <label class="switch-row">Publicaciones compactas<input type="checkbox" data-pref="compact" onchange="setPref('compact', this.checked)"></label>
+                    <label class="switch-row">Videos de historias sin sonido<input type="checkbox" data-pref="muteStories" onchange="setPref('muteStories', this.checked)"></label>
+                    <label class="switch-row">Enviar mensajes con Enter<input type="checkbox" data-pref="enterSends" onchange="setPref('enterSends', this.checked)"></label>
+                </div>
+
+                <div class="settings-group">
+                    <label><i class="bi bi-bell"></i> Notificaciones que quiero ver</label>
+                    <label class="switch-row">Nuevos seguidores<input type="checkbox" data-pref="n_follow" onchange="setPref('n_follow', this.checked)"></label>
+                    <label class="switch-row">Me gusta en publicaciones<input type="checkbox" data-pref="n_like" onchange="setPref('n_like', this.checked)"></label>
+                    <label class="switch-row">Comentarios<input type="checkbox" data-pref="n_comment" onchange="setPref('n_comment', this.checked)"></label>
+                    <label class="switch-row">Compartidos<input type="checkbox" data-pref="n_repost" onchange="setPref('n_repost', this.checked)"></label>
+                    <label class="switch-row">Me gusta y respuestas en historias<input type="checkbox" data-pref="n_story" onchange="setPref('n_story', this.checked)"></label>
+                </div>
+
+                <div class="settings-group">
+                    <button type="button" class="btn-secondary" onclick="sendPasswordReset()"><i class="bi bi-key"></i> Cambiar contraseña por correo</button>
+                    <button type="button" class="btn-secondary" onclick="resetPrefs()"><i class="bi bi-arrow-counterclockwise"></i> Restablecer ajustes</button>
                 </div>
 
 
