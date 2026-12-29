@@ -535,6 +535,7 @@ function searchUsers(query) {
             <div><span class="uname"></span><small></small></div></div>
             <button type="button" class="${following ? 'btn-secondary' : 'btn-primary'}"></button>`;
         item.querySelector('img').src = u.avatar || 'https://api.dicebear.com/7.x/pixel-art/svg?seed=default';
+        item.querySelector('img').dataset.uid = u.uid;
         const name = item.querySelector('.uname');
         name.textContent = u.username;
         name.insertAdjacentHTML('beforeend', getVerifiedBadge(u.uid));
