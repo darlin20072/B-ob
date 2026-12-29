@@ -924,6 +924,8 @@
             </div>
 
 
+            <div class="profile-banner" id="profile-banner"></div>
+
             <div class="profile-header">
 
                 <div class="profile-avatar-wrapper">
@@ -1009,6 +1011,26 @@
             </div>
 
 
+            <div class="card-box banner-editor">
+                <h3 class="card-title"><i class="bi bi-image"></i> Tu banner</h3>
+                <div class="banner-presets">
+                    <button type="button" aria-label="Océano" style="--a:#1d9bf0;--b:#3a38ac" onclick="setBannerColors('#1d9bf0','#3a38ac')"></button>
+                    <button type="button" aria-label="Atardecer" style="--a:#ff9a5a;--b:#d6336c" onclick="setBannerColors('#ff9a5a','#d6336c')"></button>
+                    <button type="button" aria-label="Aurora" style="--a:#38e8b0;--b:#2458c6" onclick="setBannerColors('#38e8b0','#2458c6')"></button>
+                    <button type="button" aria-label="Uva" style="--a:#b86bff;--b:#3b1d70" onclick="setBannerColors('#b86bff','#3b1d70')"></button>
+                    <button type="button" aria-label="Carbón" style="--a:#555b66;--b:#0d0f14" onclick="setBannerColors('#555b66','#0d0f14')"></button>
+                </div>
+                <div class="banner-controls">
+                    <label>Color 1 <input type="color" id="banner-c1" value="#1d9bf0" oninput="setBannerColors(this.value)"></label>
+                    <label>Color 2 <input type="color" id="banner-c2" value="#3a38ac" oninput="setBannerColors(null,this.value)"></label>
+                    <button type="button" class="btn-secondary" onclick="document.getElementById('banner-input').click()"><i class="bi bi-upload"></i> Subir imagen</button>
+                    <button type="button" class="btn-secondary" onclick="removeBannerImage()"><i class="bi bi-trash"></i> Quitar imagen</button>
+                    <input type="file" id="banner-input" accept="image/*" hidden onchange="handleBannerSelect(event)">
+                </div>
+                <button type="button" class="btn-primary" onclick="saveBanner()"><i class="bi bi-check2"></i> Guardar banner</button>
+            </div>
+
+
             <div class="card-box profile-edit-card">
 
                 <h3
@@ -1038,14 +1060,12 @@
 
             <div class="card-box">
 
-                <h3 class="card-title">
+                <div class="profile-tabs">
+                    <button type="button" class="active" data-tab="own"><i class="bi bi-grid-3x3"></i> Publicaciones</button>
+                    <button type="button" data-tab="shared"><i class="bi bi-repeat"></i> Compartidos</button>
+                </div>
 
-                    <i class="bi bi-grid-3x3"></i>
-                    Mis publicaciones y reposts
-
-                </h3>
-
-                <div id="my-profile-posts-container">
+                <div id="my-profile-posts-container" class="posts-list">
 
                     <p class="empty-state">
                         Aún no has publicado nada.
@@ -1084,6 +1104,8 @@
 
             </div>
 
+
+            <div class="profile-banner" id="ext-profile-banner"></div>
 
             <div class="profile-header">
 
@@ -1159,14 +1181,12 @@
 
             <div class="card-box">
 
-                <h3 class="card-title">
+                <div class="profile-tabs">
+                    <button type="button" class="active" data-tab="own"><i class="bi bi-grid-3x3"></i> Publicaciones</button>
+                    <button type="button" data-tab="shared"><i class="bi bi-repeat"></i> Compartidos</button>
+                </div>
 
-                    <i class="bi bi-grid-3x3"></i>
-                    Publicaciones del usuario
-
-                </h3>
-
-                <div id="ext-user-posts-container">
+                <div id="ext-user-posts-container" class="posts-list">
 
                     <p class="empty-state">
                         Este usuario no tiene publicaciones.

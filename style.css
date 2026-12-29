@@ -3558,3 +3558,138 @@ VERY SMALL PHONES
 
 
 }
+
+/* ============================================================
+DISEÑO DINÁMICO + BANNER
+============================================================ */
+.profile-banner {
+    --c1: #1d9bf0; --c2: #3a38ac; --img: none;
+    flex-shrink: 0;
+    width: calc(100% - 24px); max-width: 676px; height: 190px;
+    margin: 12px 12px 0; border-radius: 22px;
+    background: linear-gradient(120deg, var(--c1), var(--c2), var(--c1));
+    background-size: 220% 220%;
+    animation: bannerFlow 12s ease-in-out infinite alternate;
+}
+.profile-banner.has-image {
+    background: linear-gradient(to top, var(--c2), transparent 75%),
+                linear-gradient(120deg, color-mix(in srgb, var(--c1) 35%, transparent), transparent 60%),
+                var(--img) center / cover;
+    animation: none;
+}
+@keyframes bannerFlow { to { background-position: 100% 100%; } }
+
+.profile-banner + .profile-header {
+    position: relative; flex-shrink: 0;
+    flex-direction: column; align-items: flex-start; gap: 10px;
+    margin-top: -56px; padding-top: 0; padding-bottom: 14px; border: none;
+}
+.profile-banner + .profile-header .profile-avatar-large {
+    border: 4px solid var(--bg-main); background: var(--bg-elevated);
+}
+.stats-row { flex-shrink: 0; gap: 10px; border: none; padding-top: 0; }
+.stat-item { flex: 1; padding: 12px; border-radius: 16px; background: var(--bg-hover); }
+
+.banner-editor { display: grid; gap: 14px; max-width: 676px; margin: 0 12px; border-radius: 18px; }
+.banner-presets, .banner-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.banner-presets button {
+    width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--border-color);
+    background: linear-gradient(135deg, var(--a), var(--b));
+    transition: var(--transition-spring);
+}
+.banner-presets button:hover { transform: scale(1.14) rotate(12deg); }
+.banner-controls label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.banner-controls input[type="color"] { width: 40px; height: 34px; border: none; background: none; cursor: pointer; }
+
+/* Publicaciones como tarjetas */
+.tweet-card {
+    margin: 10px 12px; border: 1px solid var(--border-color); border-radius: 20px;
+    background: var(--bg-elevated);
+}
+.tweet-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border-color));
+    box-shadow: 0 10px 28px rgba(29, 155, 240, .12);
+}
+.tweet-action-btn { transition: var(--transition-spring); }
+.tweet-action-btn:active { transform: scale(1.35); }
+
+button.btn-primary { background: linear-gradient(120deg, #1d9bf0, #4b49c9); color: #fff; border-radius: 50px; }
+button.btn-primary:hover { filter: brightness(1.12); }
+button.btn-primary:active { transform: scale(.96); }
+
+.dock-btn.active i { color: var(--accent); animation: dockPop .45s cubic-bezier(.34,1.56,.64,1); }
+.dock-btn.active { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+@keyframes dockPop { 50% { transform: translateY(-4px) scale(1.2); } }
+
+.create-post-card:focus-within { box-shadow: inset 3px 0 0 var(--accent); }
+.story-item, .story-create { transition: var(--transition-spring); }
+.story-item:hover, .story-create:hover { transform: translateY(-4px); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 767px) {
+    .profile-banner { height: 140px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .section-view.active { opacity: 1; transform: none; }
+}
+
+/* Menú de publicación y fijadas */
+.pin-badge { display: block; margin-bottom: 8px; font-size: 11px; font-weight: 600; color: var(--accent); }
+.tweet-card:has(.post-menu[open]) { position: relative; z-index: 5; }
+.post-menu { position: relative; margin-left: auto; }
+.post-menu summary { list-style: none; cursor: pointer; padding: 6px 10px; border-radius: 50px; }
+.post-menu summary::-webkit-details-marker { display: none; }
+.post-menu summary:hover { background: var(--bg-hover); }
+.post-menu div {
+    position: absolute; right: 0; top: 100%; z-index: 20; min-width: 190px; padding: 6px;
+    background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,.35);
+}
+.post-menu div button {
+    display: flex; gap: 10px; width: 100%; padding: 10px; border: none; border-radius: 9px;
+    background: none; color: var(--text-primary); font-size: 13px; cursor: pointer;
+}
+.post-menu div button:hover { background: var(--bg-hover); }
+.post-menu div .danger { color: #ff5c6c; }
+
+/* Pestañas del perfil */
+.profile-tabs { display: flex; gap: 6px; margin-bottom: 8px; padding: 5px; border-radius: 50px; background: var(--bg-hover); }
+.profile-tabs button {
+    flex: 1; padding: 10px; border: none; border-radius: 50px; cursor: pointer;
+    background: none; color: var(--text-secondary); font-size: 13px; font-weight: 600;
+    transition: var(--transition-smooth);
+}
+.profile-tabs button.active { background: linear-gradient(120deg, #1d9bf0, #4b49c9); color: #fff; }
+.section-view:not(.show-shared) .posts-list > .tweet-card[data-own="0"],
+.section-view.show-shared .posts-list > .tweet-card[data-shared="0"] { display: none; }
+.section-view.show-shared .posts-list .pin-badge { display: none; }
+.section-view:not(.show-shared) .posts-list:has(> .tweet-card):not(:has(> [data-own="1"]))::after,
+.section-view.show-shared .posts-list:has(> .tweet-card):not(:has(> [data-shared="1"]))::after {
+    content: "Aún no hay publicaciones aquí."; display: block; padding: 20px;
+    text-align: center; font-size: 13px; color: var(--text-secondary);
+}
+
+/* Visor de imágenes */
+.tweet-card img[alt="Imagen del post"] { cursor: zoom-in; }
+.lightbox { margin: auto; padding: 0; border: none; background: none; max-width: 94vw; max-height: 92dvh; cursor: zoom-out; }
+.lightbox::backdrop { background: rgba(0,0,0,.92); backdrop-filter: blur(6px); }
+.lightbox img { display: block; max-width: 94vw; max-height: 92dvh; border-radius: 12px; }
+.lightbox button {
+    position: fixed; top: 16px; right: 16px; width: 40px; height: 40px; border: none; border-radius: 50%;
+    background: rgba(255,255,255,.18); color: #fff; cursor: pointer;
+}
+
+/* Mensajes */
+.chat-day { align-self: center; margin: 10px 0; padding: 4px 12px; border-radius: 50px; background: var(--bg-hover); color: var(--text-secondary); font-size: 11px; }
+.message-bubble small { display: block; margin-top: 3px; font-size: 10px; opacity: .65; text-align: right; }
+.message-bubble { overflow-wrap: anywhere; animation: bubbleIn .25s ease-out; }
+@keyframes bubbleIn { from { opacity: .4; transform: translateY(6px); } }
+
+/* Historias */
+.story-extras { position: absolute; left: 12px; right: 12px; bottom: 14px; z-index: 20; text-align: center; color: #fff; font-size: 13px; }
+.story-extras input { width: 100%; padding: 12px 18px; border-radius: 50px; border: 1px solid rgba(255,255,255,.45); background: rgba(0,0,0,.55); color: #fff; font-size: 16px; }
+.story-extras input::placeholder { color: rgba(255,255,255,.75); }
+.story-extras span { display: inline-block; padding: 8px 16px; border-radius: 50px; background: rgba(0,0,0,.55); }

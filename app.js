@@ -502,7 +502,7 @@ async function viewUserProfile(uid) {
 
         switchSection(
             'profile',
-            document.querySelectorAll('.dock-btn')[2]
+            document.querySelectorAll('.dock-btn')[3]
         );
 
         return;
@@ -615,6 +615,9 @@ async function viewUserProfile(uid) {
 
         }
 
+
+        selectTab(document.querySelector('#sec-user-profile [data-tab="own"]'));
+        paintBanner('ext-profile-banner', currentExternalProfileUser.banner);
 
         // CARGAR PUBLICACIONES + REPOSTS
         loadExternalUserPosts(uid);
@@ -759,7 +762,7 @@ async function searchUsers(query) {
                 >
 
                     <img
-                        src="${u.avatar}"
+                        data-uid="${u.uid}" src="${u.avatar}"
                         class="user-avatar"
                         alt="Avatar"
                     >
@@ -1159,7 +1162,7 @@ async function loadSocialData() {
             >
 
                 <img
-                    src="${mUser.avatar}"
+                    data-uid="${mUser.uid}" src="${mUser.avatar}"
                     class="user-avatar"
                     alt="Avatar"
                 >
@@ -1204,7 +1207,7 @@ async function loadSocialData() {
         threadItem.innerHTML = `
 
             <img
-                src="${mUser.avatar}"
+                data-uid="${mUser.uid}" src="${mUser.avatar}"
                 class="user-avatar"
                 alt="Avatar"
             >
@@ -1270,7 +1273,7 @@ function openChat(
             >
 
                 <img
-                    src="${avatar}"
+                    data-uid="${uid}" src="${avatar}"
                     class="user-avatar"
                     alt="Avatar"
                 >
@@ -1308,7 +1311,7 @@ function openChat(
 
         switchSection(
             'chat',
-            dockBtns[1]
+            dockBtns[2]
         );
 
     } else {
@@ -1330,88 +1333,46 @@ function openChat(
 // ============================================================
 
 function loadMessages() {
+    if (!currentActiveChatUser || !currentUserData) return;
 
-    if (
-        !currentActiveChatUser ||
-        !currentUserData
-    )
-        return;
+    // Cerrar el chat anterior para que no se mezclen los mensajes
+    if (messagesUnsubscribe) messagesUnsubscribe();
 
+    const chatId = [currentUserData.uid, currentActiveChatUser.uid].sort().join("_");
 
-    const chatId =
-        [
-            currentUserData.uid,
-            currentActiveChatUser.uid
-        ]
-        .sort()
-        .join("_");
-
-
-    db.collection("chats")
-        .doc(chatId)
-        .collection("messages")
-        .orderBy(
-            "timestamp",
-            "asc"
-        )
+    messagesUnsubscribe = db.collection("chats").doc(chatId).collection("messages")
+        .orderBy("timestamp", "asc")
         .onSnapshot(snapshot => {
-
-            const container =
-                document.getElementById(
-                    'chat-messages-container'
-                );
-
-
-            if (!container)
-                return;
-
-
-            container.innerHTML =
-                "";
-
+            const container = document.getElementById('chat-messages-container');
+            if (!container) return;
+            container.innerHTML = "";
+            let lastDay = "";
 
             snapshot.forEach(doc => {
+                const msg = doc.data();
+                const date = msg.timestamp?.toDate ? msg.timestamp.toDate() : new Date();
+                const day = date.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
 
-                const msg =
-                    doc.data();
+                if (day !== lastDay) {
+                    const separator = document.createElement('div');
+                    separator.className = 'chat-day';
+                    separator.innerText = day === new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) ? 'Hoy' : day;
+                    container.appendChild(separator);
+                    lastDay = day;
+                }
 
-                const decryptedText =
-                    decryptMessage(
-                        msg.encryptedPayload
-                    );
+                const bubble = document.createElement('div');
+                bubble.className = `message-bubble ${msg.sender === currentUserData.uid ? 'sent' : 'received'}`;
+                bubble.innerText = decryptMessage(msg.encryptedPayload);
 
-                const isSent =
-                    msg.sender ===
-                    currentUserData.uid;
-
-
-                const bubble =
-                    document.createElement(
-                        'div'
-                    );
-
-                bubble.className =
-                    `message-bubble ${
-                        isSent
-                            ? 'sent'
-                            : 'received'
-                    }`;
-
-                bubble.innerText =
-                    decryptedText;
-
-                container.appendChild(
-                    bubble
-                );
-
+                const time = document.createElement('small');
+                time.innerText = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                bubble.appendChild(time);
+                container.appendChild(bubble);
             });
 
-
-            container.scrollTop =
-                container.scrollHeight;
-
+            container.scrollTop = container.scrollHeight;
         });
-
 }
 
 
@@ -1572,6 +1533,8 @@ function renderProfile() {
                 currentUserData.uid
             );
 
+
+    paintBanner('profile-banner', ownBanner());
 
     if (bioElem)
         bioElem.innerText =
@@ -2167,7 +2130,9 @@ function loadPosts() {
             }
 
 
-            snapshot.forEach(doc => {
+            const docs = snapshot.docs;
+
+            docs.forEach(doc => {
 
                 const data =
                     doc.data();
@@ -2183,42 +2148,27 @@ function loadPosts() {
                 );
 
 
-                if (currentUserData) {
+            });
 
-                    const isOwner =
-                        data.uid ===
-                        currentUserData.uid;
+            if (currentUserData && myProfileContainer) {
+                const me = currentUserData.uid;
+                const pin = d => (d.data().uid === me && d.data().pinned ? 1 : 0);
 
-                    const isRepostedByMe =
-                        data.reposts &&
-                        data.reposts.includes(
-                            currentUserData.uid
-                        );
+                [...docs].sort((a, b) => pin(b) - pin(a)).forEach(doc => {
+                    const data = doc.data();
+                    const isOwner = data.uid === me;
+                    const isRepostedByMe = data.reposts && data.reposts.includes(me);
 
-
-                    if (
-                        (
-                            isOwner ||
-                            isRepostedByMe
-                        ) &&
-                        myProfileContainer
-                    ) {
-
+                    if (isOwner || isRepostedByMe) {
                         renderPostCard(
-                            postId,
+                            doc.id,
                             data,
                             myProfileContainer,
-                            isRepostedByMe &&
-                            !isOwner
-                                ? "Reposteado por ti"
-                                : null
+                            isOwner ? null : "Reposteado por ti"
                         );
-
                     }
-
-                }
-
-            });
+                });
+            }
 
         });
 
@@ -2243,6 +2193,9 @@ function loadExternalUserPosts(
     if (!extContainer)
         return;
 
+
+    externalUnsubs.forEach(stop => stop());
+    externalUnsubs = [];
 
     let ownPosts =
         new Map();
@@ -2338,7 +2291,10 @@ function loadExternalUserPosts(
                             : 0;
 
 
-                    return timeB - timeA;
+                    const pinA = a[1].data.uid === targetUid && a[1].data.pinned ? 1 : 0;
+                    const pinB = b[1].data.uid === targetUid && b[1].data.pinned ? 1 : 0;
+
+                    return (pinB - pinA) || (timeB - timeA);
 
                 }
             );
@@ -2374,7 +2330,7 @@ function loadExternalUserPosts(
     // PUBLICACIONES CREADAS POR EL USUARIO
     // ========================================================
 
-    db.collection('posts')
+    const stopOwn = db.collection('posts')
         .where(
             'uid',
             '==',
@@ -2414,7 +2370,7 @@ function loadExternalUserPosts(
     // PUBLICACIONES REPOSTEADAS POR EL USUARIO
     // ========================================================
 
-    db.collection('posts')
+    const stopReposts = db.collection('posts')
         .where(
             'reposts',
             'array-contains',
@@ -2449,6 +2405,8 @@ function loadExternalUserPosts(
             }
         );
 
+
+    externalUnsubs = [stopOwn, stopReposts];
 }
 
 
@@ -2500,6 +2458,12 @@ function renderPostCard(
     card.className =
         'tweet-card';
 
+    const profileUid = container.id === 'ext-user-posts-container'
+        ? currentExternalProfileUser?.uid
+        : currentUserData?.uid;
+    card.dataset.own = data.uid === profileUid ? '1' : '0';
+    card.dataset.shared = data.reposts?.includes(profileUid) ? '1' : '0';
+
 
     card.innerHTML = `
 
@@ -2523,10 +2487,12 @@ function renderPostCard(
         }
 
 
+        ${data.pinned ? '<span class="pin-badge"><i class="bi bi-pin-angle-fill"></i> Fijada</span>' : ''}
+
         <div class="tweet-header">
 
             <img
-                src="${
+                data-uid="${data.uid}" src="${
                     data.avatar ||
                     'https://api.dicebear.com/7.x/pixel-art/svg?seed=default'
                 }"
@@ -2558,10 +2524,12 @@ function renderPostCard(
                         color: var(--text-secondary);
                     "
                 >
-                    Publicación reciente
+                    ${timeTag(data.createdAt)}${data.edited ? ' (editada)' : ''}
                 </span>
 
             </div>
+
+            ${postMenu(postId, data)}
 
         </div>
 
@@ -2631,7 +2599,7 @@ function renderPostCard(
 
             <button
                 class="tweet-action-btn"
-                onclick="toggleCommentBox('${postId}')"
+                onclick="toggleCommentBox(this)"
             >
 
                 <i class="bi bi-chat"></i>
@@ -2700,7 +2668,7 @@ function renderPostCard(
                         margin:0;
                         font-size:12px;
                     "
-                    onclick="addComment('${postId}')"
+                    onclick="addComment('${postId}', this)"
                 >
                     Comentar
                 </button>
@@ -2717,9 +2685,7 @@ function renderPostCard(
     );
 
 
-    loadComments(
-        postId
-    );
+    loadComments(postId, card);
 
 }
 
@@ -2884,36 +2850,19 @@ function toggleRepost(
 // COMENTARIOS
 // ============================================================
 
-function toggleCommentBox(
-    postId
-) {
-
-    const box =
-        document.getElementById(
-            `comments-${postId}`
-        );
-
-
-    if (box)
-        box.classList.toggle(
-            'hidden'
-        );
-
+function toggleCommentBox(button) {
+    button.closest('.tweet-card')
+        .querySelector('.comments-section')
+        .classList.toggle('hidden');
 }
 
-
-function addComment(
-    postId
-) {
+function addComment(postId, button) {
 
     if (!currentUserData)
         return;
 
 
-    const input =
-        document.getElementById(
-            `comment-input-${postId}`
-        );
+    const input = button.parentElement.querySelector('input');
 
 
     const text =
@@ -2962,14 +2911,9 @@ function addComment(
 }
 
 
-function loadComments(
-    postId
-) {
+function loadComments(postId, card) {
 
-    const listContainer =
-        document.getElementById(
-            `comments-list-${postId}`
-        );
+    const listContainer = card.querySelector('.comments-list');
 
 
     if (!listContainer)
@@ -3758,7 +3702,7 @@ function renderStoriesList() {
             <div class="story-avatar-ring">
 
                 <img
-                    src="${currentUserData.avatar || ''}"
+                    data-uid="${currentUserData.uid}" src="${currentUserData.avatar || ''}"
                     alt="${currentUserData.username || 'Tu historia'}"
                 >
 
@@ -3876,7 +3820,7 @@ function renderStoriesList() {
             <div class="story-avatar-ring">
 
                 <img
-                    src="${entry.avatar}"
+                    data-uid="${entry.uid}" src="${entry.avatar}"
                     alt="${entry.username}"
                 >
 
@@ -4026,6 +3970,8 @@ function renderCurrentStory() {
         );
 
 
+    if (avatarElem) avatarElem.dataset.uid = userEntry.uid;
+    setupStoryExtras(userEntry, story);
     if (avatarElem)
         avatarElem.src =
             userEntry.avatar;
@@ -4465,4 +4411,280 @@ function closeStoryViewer() {
     currentStoryIndex =
         0;
 
+}
+// ============================================================
+// BANNER DE PERFIL
+// ============================================================
+let bannerDraft = null;
+
+function ownBanner() {
+    if (bannerDraft && bannerDraft.uid === currentUserData.uid) return bannerDraft;
+    return currentUserData.banner;
+}
+
+function paintBanner(id, banner) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const isColor = c => /^#[0-9a-f]{6}$/i.test(c || '');
+    const c1 = banner && isColor(banner.c1) ? banner.c1 : '#1d9bf0';
+    const c2 = banner && isColor(banner.c2) ? banner.c2 : '#3a38ac';
+    const img = banner && /^data:image\/jpeg;base64,[a-z0-9+\/=]+$/i.test(banner.img || '') ? banner.img : '';
+    el.style.setProperty('--c1', c1);
+    el.style.setProperty('--c2', c2);
+    el.style.setProperty('--img', img ? `url("${img}")` : 'none');
+    el.classList.toggle('has-image', Boolean(img));
+}
+
+function editBanner(changes) {
+    if (!currentUserData) return;
+    const base = ownBanner() || { c1: '#1d9bf0', c2: '#3a38ac', img: '' };
+    bannerDraft = { ...base, ...changes, uid: currentUserData.uid };
+    paintBanner('profile-banner', bannerDraft);
+}
+
+function setBannerColors(c1, c2) {
+    const changes = {};
+    if (c1) changes.c1 = document.getElementById('banner-c1').value = c1;
+    if (c2) changes.c2 = document.getElementById('banner-c2').value = c2;
+    editBanner(changes);
+}
+
+function removeBannerImage() {
+    editBanner({ img: '' });
+}
+
+function handleBannerSelect(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+        // Recorta al centro en 3:1 y comprime para caber en Firestore
+        const canvas = document.createElement('canvas');
+        canvas.width = 900;
+        canvas.height = 300;
+        const scale = Math.max(900 / img.width, 300 / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        canvas.getContext('2d').drawImage(img, (900 - w) / 2, (300 - h) / 2, w, h);
+        editBanner({ img: canvas.toDataURL('image/jpeg', 0.7) });
+        URL.revokeObjectURL(url);
+    };
+    img.onerror = () => alert('No se pudo leer la imagen.');
+    img.src = url;
+    event.target.value = '';
+}
+
+async function saveBanner() {
+    if (!currentUserData) return;
+    const b = ownBanner();
+    if (!b) return alert('Elige un color o una imagen primero.');
+    const banner = { c1: b.c1, c2: b.c2, img: b.img || '' };
+    try {
+        await db.collection('users').doc(currentUserData.uid).update({ banner });
+        currentUserData.banner = banner;
+        bannerDraft = null;
+        alert('Banner guardado.');
+    } catch (e) {
+        console.error('Error al guardar el banner:', e);
+        alert('No se pudo guardar el banner.');
+    }
+}
+
+// ============================================================
+// HACE CUÁNTO SE PUBLICÓ
+// ============================================================
+let externalUnsubs = [];
+
+function timeAgo(ms) {
+    const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    const units = [
+        ['year', 31536000], ['month', 2592000], ['week', 604800],
+        ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]
+    ];
+    // 360 a 364 días son 12 meses de 30 días: se muestran como 11
+    const [unit, size] = units.find(u => s >= u[1]) || units[6];
+    let n = Math.floor(s / size);
+    if (unit === 'month') n = Math.min(n, 11);
+    const lang = document.getElementById('language-select')?.value || 'es';
+    return new Intl.RelativeTimeFormat(lang, { numeric: 'always' }).format(-n, unit);
+}
+
+function timeTag(createdAt) {
+    // Recién creada, Firebase aún no devuelve la hora del servidor
+    const ms = createdAt?.toMillis ? createdAt.toMillis() : Date.now();
+    const full = new Date(ms).toLocaleString();
+    return `<time data-time="${ms}" title="${full}">${timeAgo(ms)}</time>`;
+}
+
+setInterval(() => {
+    document.querySelectorAll('time[data-time]').forEach(el => {
+        const text = timeAgo(Number(el.dataset.time));
+        if (el.textContent !== text) el.textContent = text;
+    });
+}, 1000);
+
+// ============================================================
+// FIJAR, EDITAR Y ELIMINAR
+// ============================================================
+function postMenu(postId, data) {
+    if (!currentUserData || data.uid !== currentUserData.uid) return '';
+    return `
+        <details class="post-menu">
+            <summary aria-label="Opciones"><i class="bi bi-three-dots"></i></summary>
+            <div>
+                <button type="button" onclick="togglePin('${postId}', ${!data.pinned})">
+                    <i class="bi bi-pin-angle"></i> ${data.pinned ? 'Desfijar' : 'Fijar en mi perfil'}
+                </button>
+                <button type="button" onclick="editPost('${postId}')">
+                    <i class="bi bi-pencil"></i> Editar texto
+                </button>
+                <button type="button" class="danger" onclick="deletePost('${postId}')">
+                    <i class="bi bi-trash"></i> Eliminar
+                </button>
+            </div>
+        </details>`;
+}
+
+function postError(e) {
+    console.error('Error en la publicación:', e);
+    alert('No se pudo hacer el cambio. Revisa las reglas de Firestore.');
+}
+
+function togglePin(postId, pinned) {
+    db.collection('posts').doc(postId).update({ pinned }).catch(postError);
+}
+
+async function editPost(postId) {
+    try {
+        const ref = db.collection('posts').doc(postId);
+        const post = (await ref.get()).data();
+        if (!post) return;
+        const answer = prompt('Editar publicación (máximo 300 caracteres):', post.text || '');
+        if (answer === null) return;
+        const text = answer.trim().slice(0, 300);
+        if (!text && !post.image) return alert('La publicación no puede quedar vacía.');
+        await ref.update({ text, edited: true });
+    } catch (e) {
+        postError(e);
+    }
+}
+
+function deletePost(postId) {
+    if (!confirm('¿Eliminar esta publicación? No se puede deshacer.')) return;
+    db.collection('posts').doc(postId).delete().catch(postError);
+}
+
+// ============================================================
+// PESTAÑAS DEL PERFIL
+// ============================================================
+function selectTab(button) {
+    const section = button.closest('.section-view');
+    section.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === button));
+    section.classList.toggle('show-shared', button.dataset.tab === 'shared');
+}
+
+// ============================================================
+// VER IMÁGENES EN GRANDE
+// ============================================================
+const lightbox = document.createElement('dialog');
+lightbox.className = 'lightbox';
+lightbox.innerHTML = '<img alt="Imagen ampliada"><button type="button" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>';
+document.body.appendChild(lightbox);
+lightbox.addEventListener('click', () => lightbox.close());
+
+document.addEventListener('click', event => {
+    const tab = event.target.closest('[data-tab]');
+    if (tab) return selectTab(tab);
+
+    if (event.target.matches('.tweet-card img[alt="Imagen del post"]')) {
+        lightbox.querySelector('img').src = event.target.src;
+        lightbox.showModal();
+    }
+});
+
+// ============================================================
+// FOTOS DE PERFIL SIEMPRE ACTUALIZADAS
+// ============================================================
+let messagesUnsubscribe = null;
+let avatarsUnsubscribe = null;
+const avatarByUid = new Map();
+
+function syncAvatars() {
+    document.querySelectorAll('img[data-uid]').forEach(img => {
+        const avatar = avatarByUid.get(img.dataset.uid);
+        if (avatar && img.getAttribute('src') !== avatar) img.setAttribute('src', avatar);
+    });
+}
+
+new MutationObserver(syncAvatars).observe(document.body, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data-uid']
+});
+
+auth.onAuthStateChanged(user => {
+    if (avatarsUnsubscribe) avatarsUnsubscribe();
+    avatarsUnsubscribe = null;
+
+    if (!user) {
+        if (messagesUnsubscribe) messagesUnsubscribe();
+        messagesUnsubscribe = null;
+        return;
+    }
+
+    avatarsUnsubscribe = db.collection('users').onSnapshot(snapshot => {
+        snapshot.forEach(doc => avatarByUid.set(doc.id, doc.data().avatar));
+        syncAvatars();
+    });
+});
+
+// ============================================================
+// HISTORIAS: VISTAS Y RESPUESTAS
+// ============================================================
+const storyExtras = document.createElement('div');
+storyExtras.className = 'story-extras';
+document.querySelector('.story-viewer-content').appendChild(storyExtras);
+
+function setupStoryExtras(entry, story) {
+    storyExtras.innerHTML = '';
+    if (!currentUserData) return;
+
+    if (entry.uid === currentUserData.uid) {
+        const views = (story.viewedBy || []).filter(uid => uid !== currentUserData.uid).length;
+        storyExtras.innerHTML = `<span><i class="bi bi-eye"></i> ${views} ${views === 1 ? 'vista' : 'vistas'}</span>`;
+        return;
+    }
+
+    const mutual = currentUserData.following?.includes(entry.uid) &&
+        currentUserData.followers?.includes(entry.uid);
+    if (!mutual) return;
+
+    const input = document.createElement('input');
+    input.placeholder = 'Responder historia...';
+    input.maxLength = 300;
+
+    const video = () => document.querySelector('#story-viewer-media-container video');
+    input.onfocus = () => pauseStoryProgress(video());
+    input.onblur = () => resumeStoryProgress(video());
+    input.onkeydown = async event => {
+        event.stopPropagation();
+        const text = input.value.trim();
+        if (event.key !== 'Enter' || !text) return;
+
+        input.value = '';
+        const chatId = [currentUserData.uid, entry.uid].sort().join('_');
+        try {
+            await db.collection('chats').doc(chatId).collection('messages').add({
+                sender: currentUserData.uid,
+                encryptedPayload: encryptMessage('↩ Respuesta a tu historia: ' + text),
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            input.placeholder = 'Respuesta enviada';
+            input.blur();
+        } catch (e) {
+            console.error('Error al responder la historia:', e);
+            input.value = text;
+            alert('No se pudo enviar la respuesta.');
+        }
+    };
+    storyExtras.appendChild(input);
 }
